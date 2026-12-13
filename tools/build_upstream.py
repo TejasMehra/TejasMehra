@@ -9,15 +9,17 @@ workflow commits only when a pull request changes.
 
 import json
 import os
+import re
 import sys
 import urllib.request
 
-from render import Svg, faces, header, panel, wrap
+from render import Svg, block, faces, tab, wrap
 
 HERE = os.path.dirname(__file__)
 ASSETS = os.path.join(HERE, "..", "assets")
 CONFIG = json.load(open(os.path.join(HERE, "upstream.json"), encoding="utf-8"))
 LAYOUTS = {"wide": 840, "narrow": 400}
+GAP = 18
 
 QUERY = """
 query($login: String!, $cursor: String) {
@@ -72,68 +74,82 @@ def select(prs):
     return merged + open_
 
 
+def clip(face, text, size, width):
+    """Cut text to fit the width, ending in an ellipsis."""
+    if face.width(text, size) <= width:
+        return text
+    while text and face.width(text + "…", size) > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
 def ledger(rows, layout, scheme):
     f = faces()
     W = LAYOUTS[layout]
     wide = layout == "wide"
-    pad = 36 if wide else 20
-    n_merged = sum(r["state"] == "MERGED" for r in rows)
-    summary = "%d PRs · %d merged" % (len(rows), n_merged)
-    label = "Upstream: pull requests to open-source projects, regenerated daily. %d pull requests, %d merged. %s" % (
-        len(rows), n_merged,
-        " ".join("%s #%d, %s: %s." % (r["repo"], r["number"], r["state"].lower(), r["title"]) for r in rows))
-    mono, title_size, lead = (12.5, 17.5, 23) if wide else (11.5, 16, 20)
-    hsize = 12.5 if wide else 11
-    top = pad + 14
+    merged = [r for r in rows if r["state"] == "MERGED"]
+    pending = [r for r in rows if r["state"] == "OPEN"]
+    orgs = sorted({r["repo"].split("/")[0] for r in pending}, key=str.lower)
+    label = ("Side quest, open source: %d pull requests to public projects, %d merged and %d in review. %s "
+             "In review at %s. Regenerated daily from the GitHub API." % (
+                 len(rows), len(merged), len(pending),
+                 " ".join("Merged: %s #%d, %s." % (r["repo"], r["number"], r["title"]) for r in merged),
+                 ", ".join(orgs) or "none"))
 
     s = Svg(W, 10, scheme, label)
-    s.css = ".sep{stroke:%s}.state{fill:none;stroke:%s}.statem{fill:none;stroke:%s}" % (
-        s.p["rule"], s.p["rule"], s.p["acc"])
-    body, saved = [], s.body
-    s.body = body
+    right_w = W - 6
+    y = tab(s, f, 0, 0, "SIDE QUEST", 16, "OPEN SOURCE", right_w) + 22
+    card_y = y
+    s.body, body = [], s.body
+    pad = 20 if wide else 16
+    y += pad + 14
 
-    y = top + 16
-    repo_x = pad + 22
-    title_w = W - pad - repo_x
-    for i, r in enumerate(rows):
-        y += 32
-        merged = r["state"] == "MERGED"
-        s.text(f["mono"], r["repo"], repo_x, y, mono, "ink")
-        s.text(f["mono"], "#%d" % r["number"], repo_x + f["mono"].width(r["repo"] + " ", mono), y, mono, "mute")
-        word = "MERGED" if merged else "OPEN"
-        face = f["monom"] if merged else f["mono"]
-        ww = face.width(word, mono - 1.5, 0.1)
-        if wide:  # on a phone the dot alone carries the state; the footer has the key
-            s.raw('<rect class="%s" x="%.1f" y="%.1f" width="%.1f" height="19" rx="9.5"/>'
-                  % ("statem" if merged else "state", W - pad - ww - 16 + .5, y - 13.5, ww + 16))
-            s.text(face, word, W - pad - 8, y, mono - 1.5, "acc" if merged else "mute", anchor="end", tracking=0.1)
-        cy = y - mono * 0.36
-        if merged:
-            s.raw('<circle class="dot" cx="%d" cy="%.1f" r="5"/>' % (pad + 6, cy))
+    # progress: one segment per pull request, filled once it is merged
+    seg_w, seg_gap, seg_h = (16, 4, 12) if wide else (12, 3, 10)
+    x = pad
+    for r in merged + pending:
+        cls = "acc" if r["state"] == "MERGED" else "bgf"
+        s.raw('<rect class="%s" x="%.1f" y="%.1f" width="%d" height="%d"/>' % (cls, x + .75, y - seg_h + .75, seg_w - 1.5, seg_h - 1.5))
+        s.raw('<rect class="line" x="%.1f" y="%.1f" width="%d" height="%d" stroke-width="1.5"/>' % (x + .75, y - seg_h + .75, seg_w - 1.5, seg_h - 1.5))
+        x += seg_w + seg_gap
+    status = "%d MERGED  ·  %d IN REVIEW" % (len(merged), len(pending))
+    if wide:
+        s.text(f["mono"], status, x + 10, y - 1, 11.5, "mute", tracking=0.08)
+    else:
+        y += 24
+        s.text(f["mono"], status, pad, y, 11, "mute", tracking=0.08)
+
+    for r in merged[:3]:
+        y += 34
+        title = re.sub(r"^\[[A-Z]+-\d+\]\s*", "", r["title"])
+        ref = "%s #%d" % (r["repo"], r["number"])
+        mw = s.text(f["monom"], "MERGED", pad, y, 11, "acc", tracking=0.1)
+        if wide:
+            w = s.text(f["mono"], ref, pad + mw + 14, y, 12.5, "mute")
+            x0 = pad + mw + 14 + w + 14
+            s.text(f["sans"], clip(f["sans"], title, 15, right_w - pad - x0), x0, y, 15, "ink")
         else:
-            s.raw('<circle class="hollow" cx="%d" cy="%.1f" r="4.5" stroke-width="1.5"/>' % (pad + 6, cy))
-        ty = y + lead + (3 if wide else 1)
-        for line in wrap(f["serif"], r["title"], title_size, title_w):
-            s.text(f["serif"], line, repo_x, ty, title_size, "ink")
-            ty += lead
-        y = max(y, ty - lead)
-        if i < len(rows) - 1:
-            s.raw('<line class="sep" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>' % (repo_x, y + 15.5, W - pad, y + 15.5))
-    y += 46
-    s.raw('<line class="edge" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>' % (pad, y - 20.5, W - pad, y - 20.5))
-    fm = mono - 1
-    s.raw('<circle class="dot" cx="%d" cy="%.1f" r="4"/>' % (pad + 4, y - fm * 0.36))
-    x = pad + 13 + s.text(f["mono"], "merged", pad + 13, y, fm, "mute")
-    s.raw('<circle class="hollow" cx="%.1f" cy="%.1f" r="3.6" stroke-width="1.4"/>' % (x + 18, y - fm * 0.36))
-    s.text(f["mono"], "open", x + 27, y, fm, "mute")
-    s.text(f["mono"], "Regenerated daily from the GitHub API." if wide else "Updated daily.", W - pad, y, fm, "mute", anchor="end")
-    H = int(y + pad - 10)
-    s.h = H
-    s.body = saved
-    panel(s, 0.5, 0.5, W - 1, H - 1, glow=(0.0, 0.0), glow_r=0.4)
-    header(s, f, pad, top, W - 2 * pad, "UPSTREAM", summary, hsize)
-    s.raw('<line class="edge" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>' % (pad, top + 16.5, W - pad, top + 16.5))
-    s.body.extend(body)
+            s.text(f["mono"], ref, pad + mw + 12, y, 12, "mute")
+            y += 22
+            s.text(f["sans"], clip(f["sans"], title, 15, right_w - 2 * pad), pad, y, 15, "ink")
+    if len(merged) > 3:
+        y += 26
+        s.text(f["mono"], "and %d more" % (len(merged) - 3), pad, y, 12.5, "mute")
+    if orgs:
+        y += 30
+        w = s.text(f["sans"], "In review at ", pad, y, 15, "mute")
+        rest = ", ".join(orgs) + "."
+        if pad + w + f["sansm"].width(rest, 15) <= right_w - pad:
+            s.text(f["sansm"], rest, pad + w, y, 15, "ink")
+        else:
+            for line in wrap(f["sansm"], rest, 15, right_w - 2 * pad):
+                y += 22
+                s.text(f["sansm"], line, pad, y, 15, "ink")
+    y += pad
+    inner, s.body = s.body, body
+    block(s, 0, card_y, right_w, y - card_y, depth=5)
+    s.body.extend(inner)
+    s.h = int(y + 6 + GAP)
     return s.render()
 
 

@@ -1,8 +1,10 @@
-"""Shared typesetting for the profile SVGs.
+"""Shared drawing for the profile SVGs.
 
-Text is shaped with HarfBuzz (so kerning and ligatures are real) and drawn as
-outlined glyph paths, so every SVG renders the same everywhere with no web fonts.
-Each glyph is defined once in <defs> and placed with <use>.
+Text is shaped with HarfBuzz and drawn as outlined glyph paths, so every SVG renders the same everywhere
+with no web fonts. Each glyph is defined once in <defs> and placed with <use>.
+
+The look is a quiet take on late-80s / early-90s 3D games: extruded block type, hard shadows, isometric
+solids and a perspective floor, in one neutral scale plus one accent.
 """
 
 import functools
@@ -17,36 +19,48 @@ from fontTools.varLib.instancer import OverlapMode
 
 FONT_DIR = os.path.join(os.path.dirname(__file__), "fonts")
 
-# One neutral scale and one accent, per scheme. Backgrounds are GitHub's own.
 PALETTES = {
     "light": {
         "bg": "#ffffff",
         "ink": "#1f2328",
         "mute": "#59636e",
         "rule": "#d1d9e0",
-        "faint": "#eff2f5",
-        "panel": "#f6f8fa",
-        "grid": "#c9d1d9",
-        "acc": "#b8401f",
+        "grid": "#d8dee4",
+        "line": "#1f2328",  # frames and outlines
+        "shade": "#1f2328",  # hard shadows
+        "acc": "#c2410c",
+        "accside": "#7c2d12",  # the dark side of accent solids
+        "top": "#ffffff",
+        "left": "#e3e8ee",
+        "right": "#c4ccd5",
+        "atop": "#f97316",
+        "aleft": "#c2410c",
+        "aright": "#7c2d12",
     },
     "dark": {
         "bg": "#0d1117",
         "ink": "#f0f6fc",
         "mute": "#9198a1",
         "rule": "#3d444d",
-        "faint": "#151b23",
-        "panel": "#111720",
-        "grid": "#363e4a",
-        "acc": "#f0865d",
+        "grid": "#262d37",
+        "line": "#9198a1",
+        "shade": "#3d444d",
+        "acc": "#fb923c",
+        "accside": "#9a3412",
+        "top": "#3d444d",
+        "left": "#262c36",
+        "right": "#181d25",
+        "atop": "#fb923c",
+        "aleft": "#c2410c",
+        "aright": "#7c2d12",
     },
 }
 
 
 class Face:
-    def __init__(self, key, filename, axes=None, features=None, merge=False):
+    def __init__(self, key, filename, axes=None, merge=False):
         font = TTFont(os.path.join(FONT_DIR, filename))
         if axes:
-            # merge=True removes overlapping contours, so the glyphs can be stroked as outlines.
             mode = OverlapMode.REMOVE if merge else OverlapMode.KEEP_AND_SET_FLAGS
             font = instancer.instantiateVariableFont(font, axes, overlap=mode)
         buf = io.BytesIO()
@@ -58,14 +72,13 @@ class Face:
         self.order = self.tt.getGlyphOrder()
         self.upem = self.tt["head"].unitsPerEm
         self.hb = hb.Font(hb.Face(data))
-        self.features = features or {"kern": True, "liga": True}
 
     def shape(self, text, tracking=0.0):
         """Return [(glyph_id, x)] in font units and the total advance."""
         buf = hb.Buffer()
         buf.add_str(text)
         buf.guess_segment_properties()
-        hb.shape(self.hb, buf, self.features)
+        hb.shape(self.hb, buf, {"kern": True, "liga": True})
         out, x = [], 0
         track = tracking * self.upem
         for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
@@ -88,11 +101,12 @@ class Face:
 @functools.lru_cache(maxsize=None)
 def faces():
     return {
-        # Newsreader at its display optical size for headings, text size for titles.
-        "display": Face("d", "Newsreader[opsz,wght].ttf", {"opsz": 72, "wght": 560}, merge=True),
-        "italic": Face("i", "Newsreader-Italic[opsz,wght].ttf", {"opsz": 24, "wght": 420}),
-        "serif": Face("s", "Newsreader[opsz,wght].ttf", {"opsz": 16, "wght": 450}),
-        "serifm": Face("t", "Newsreader[opsz,wght].ttf", {"opsz": 16, "wght": 560}),
+        # Archivo at its widest and heaviest: the extruded title face.
+        "block": Face("b", "Archivo[wdth,wght].ttf", {"wdth": 125, "wght": 900}, merge=True),
+        "head": Face("h", "Archivo[wdth,wght].ttf", {"wdth": 112, "wght": 750}),
+        "sans": Face("s", "Archivo[wdth,wght].ttf", {"wdth": 100, "wght": 420}),
+        "sansm": Face("t", "Archivo[wdth,wght].ttf", {"wdth": 100, "wght": 600}),
+        "pixel": Face("p", "Silkscreen-Regular.ttf"),
         "mono": Face("m", "IBMPlexMono-Regular.ttf"),
         "monom": Face("n", "IBMPlexMono-Medium.ttf"),
     }
@@ -126,8 +140,9 @@ class Svg:
         self.extra = []
         self.body = []
 
-    def text(self, face, s, x, y, size, cls="ink", anchor="start", tracking=0.0, attrs=""):
-        glyphs, adv = face.shape(s, tracking)
+    def glyphs(self, face, s, x, y, size, anchor="start", tracking=0.0):
+        """The positioned glyphs of a line, as an unstyled <g>, and its width."""
+        gl, adv = face.shape(s, tracking)
         scale = size / face.upem
         width = adv * scale
         if anchor == "end":
@@ -135,18 +150,27 @@ class Svg:
         elif anchor == "middle":
             x -= width / 2
         uses = []
-        for gid, gx in glyphs:
+        for gid, gx in gl:
             d = face.path(gid)
             if not d:
                 continue
             ref = "%s%d" % (face.key, gid)
             self.defs.setdefault(ref, d)
             uses.append('<use href="#%s" x="%d"/>' % (ref, round(gx)))
-        self.body.append(
-            '<g class="%s"%s transform="translate(%.2f %.2f) scale(%.5f %.5f)">%s</g>'
-            % (cls, (" " + attrs) if attrs else "", x, y, scale, -scale, "".join(uses))
-        )
+        return ('<g transform="translate(%.2f %.2f) scale(%.5f %.5f)">%s</g>'
+                % (x, y, scale, -scale, "".join(uses))), width
+
+    def text(self, face, s, x, y, size, cls="ink", anchor="start", tracking=0.0):
+        g, width = self.glyphs(face, s, x, y, size, anchor, tracking)
+        self.body.append('<g class="%s">%s</g>' % (cls, g))
         return width
+
+    def extrude(self, gid, markup, depth, front="ink", side="side", fcls=""):
+        """Draw markup as a solid: `depth` 1 px copies down and to the right, then the face on top."""
+        self.extra.append('<g id="%s">%s</g>' % (gid, markup))
+        layers = "".join('<use href="#%s" x="%.1f" y="%.1f"/>' % (gid, i / 2, i / 2) for i in range(2 * depth, 0, -1))
+        self.body.append('<g class="%s">%s</g>' % (side, layers))
+        self.body.append('<use class="%s %s" href="#%s"/>' % (front, fcls, gid))
 
     def raw(self, s):
         self.body.append(s)
@@ -154,12 +178,13 @@ class Svg:
     def render(self):
         p = self.p
         base = (
-            ".ink{fill:%s}.mute{fill:%s}.acc{fill:%s}"
-            ".rule{stroke:%s;fill:none}.ruleacc{stroke:%s;fill:none}"
-            ".dot{fill:%s}.hollow{fill:%s;stroke:%s}.faint{fill:%s}"
-            ".panel{fill:%s}.card{fill:%s;stroke:%s}.edge{fill:none;stroke:%s}"
-            % (p["ink"], p["mute"], p["acc"], p["rule"], p["acc"], p["acc"], p["bg"], p["mute"], p["faint"],
-               p["panel"], p["bg"], p["rule"], p["rule"])
+            ".ink{fill:%s}.mute{fill:%s}.acc{fill:%s}.bgf{fill:%s}.side{fill:%s}.accside{fill:%s}"
+            ".rule{stroke:%s;fill:none}.grid{stroke:%s;fill:none}.line{stroke:%s;fill:none}"
+            ".shade{fill:%s}.top{fill:%s}.left{fill:%s}.right{fill:%s}"
+            ".atop{fill:%s}.aleft{fill:%s}.aright{fill:%s}.accl{stroke:%s;fill:none}"
+            % (p["ink"], p["mute"], p["acc"], p["bg"], p["shade"], p["accside"],
+               p["rule"], p["grid"], p["line"], p["shade"], p["top"], p["left"], p["right"],
+               p["atop"], p["aleft"], p["aright"], p["acc"])
         )
         defs = "".join(self.extra) + "".join('<path id="%s" d="%s"/>' % (k, v) for k, v in sorted(self.defs.items()))
         return (
@@ -170,33 +195,45 @@ class Svg:
         )
 
 
-def panel(s, x, y, w, h, r=16, glow=(0.88, 0.12), glow_r=0.55):
-    """A rounded panel with a dot grid that fades out from one corner and a soft accent glow there."""
-    p = s.p
-    gx, gy = glow
-    s.extra.append(
-        '<pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse" x="%.1f" y="%.1f">'
-        '<circle cx="1.5" cy="1.5" r="1.1" fill="%s"/></pattern>'
-        '<radialGradient id="fade" cx="%.2f" cy="%.2f" r="%.2f">'
-        '<stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
-        '</radialGradient><mask id="fm"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="url(#fade)"/></mask>'
-        '<radialGradient id="glow" cx="%.2f" cy="%.2f" r="%.2f">'
-        '<stop offset="0" stop-color="%s" stop-opacity=".20"/><stop offset="1" stop-color="%s" stop-opacity="0"/>'
-        '</radialGradient><clipPath id="pc"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%d"/></clipPath>'
-        % (x + 6, y + 6, p["grid"], gx, gy, glow_r + 0.25, x, y, w, h, gx, gy, glow_r, p["acc"], p["acc"],
-           x, y, w, h, r))
-    s.raw('<rect class="panel" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%d"/>' % (x, y, w, h, r))
-    s.raw('<g clip-path="url(#pc)"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="url(#dots)" mask="url(#fm)"/>'
-          '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="url(#glow)"/></g>' % (x, y, w, h, x, y, w, h))
-    s.raw('<rect class="edge" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%d"/>' % (x, y, w, h, r))
+# ---------------------------------------------------------------- shapes
 
 
-def header(s, f, x, y, w, left, right, size):
-    """Section label in the panel's top bar: an accent square, the name, and a command on the right."""
-    s.raw('<rect class="dot" x="%.1f" y="%.1f" width="7" height="7" rx="1"/>' % (x, y - size * 0.62))
-    s.text(f["monom"], left, x + 15, y, size, "ink", tracking=0.14)
-    if right:
-        s.text(f["mono"], right, x + w, y, size, "mute", anchor="end", tracking=0.02)
+def block(s, x, y, w, h, depth=6, face="bgf", shadow="shade", stroke=1.5):
+    """A flat panel with a hard shadow: a solid offset by `depth`, like a slab seen at 45 degrees."""
+    d = depth
+    s.raw('<path class="%s" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>'
+          % (shadow, x + w, y, x + w + d, y + d, x + w + d, y + h + d, x + d, y + h + d, x, y + h, x + w, y + h))
+    s.raw('<rect class="%s" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>' % (face, x, y, w, h))
+    s.raw('<rect class="line" x="%.1f" y="%.1f" width="%.1f" height="%.1f" stroke-width="%.1f"/>'
+          % (x, y, w, h, stroke))
+
+
+def cuboid(s, bx, by, a, h, faces=("top", "left", "right")):
+    """An isometric (2:1) box standing on the ground at (bx, by), half-width a, height h."""
+    t, l, r = faces
+    top = (bx, by - h - a / 2, bx + a, by - h, bx, by - h + a / 2, bx - a, by - h)
+    left = (bx - a, by - h, bx, by - h + a / 2, bx, by + a / 2, bx - a, by)
+    right = (bx, by - h + a / 2, bx + a, by - h, bx + a, by, bx, by + a / 2)
+    for cls, pts in ((l, left), (r, right), (t, top)):
+        s.raw('<path class="%s" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % ((cls,) + pts))
+    s.raw('<path class="line" stroke-width="1.25" stroke-linejoin="round" '
+          'd="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fZM%.1f %.1fV%.1fL%.1f %.1fL%.1f %.1fV%.1fM%.1f %.1fV%.1f"/>'
+          % (bx, by - h - a / 2, bx + a, by - h, bx, by - h + a / 2, bx - a, by - h,
+             bx - a, by - h, by, bx, by + a / 2, bx + a, by, by - h, bx, by - h + a / 2, by + a / 2))
+
+
+def tab(s, f, x, y, label, size=16, right=None, width=None):
+    """Section header: the label, in a pixel face, reversed out of a solid tab; then a rule to the right edge."""
+    tw = f["pixel"].width(label, size, 0.06)
+    h = size + 14
+    s.raw('<rect class="ink" x="%.1f" y="%.1f" width="%.1f" height="%.1f"/>' % (x, y, tw + 20, h))
+    s.text(f["pixel"], label, x + 10, y + h / 2 + size * 0.36, size, "bgf", tracking=0.06)
+    if width:
+        s.raw('<line class="line" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke-width="2"/>'
+              % (x, y + h - 1, x + width, y + h - 1))
+        if right:
+            s.text(f["mono"], right, x + width, y + h - 10, 11.5, "mute", anchor="end", tracking=0.08)
+    return y + h
 
 
 def contrast(a, b):
@@ -212,6 +249,5 @@ def contrast(a, b):
 
 if __name__ == "__main__":
     for scheme, p in PALETTES.items():
-        for bg in ("bg", "panel"):
-            for k in ("ink", "mute", "acc"):
-                print(scheme, bg, k, p[k], "%.2f:1" % contrast(p[k], p[bg]))
+        for k in ("ink", "mute", "acc"):
+            print(scheme, k, p[k], "%.2f:1" % contrast(p[k], p["bg"]))

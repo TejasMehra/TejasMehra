@@ -1,231 +1,215 @@
-"""Build the hero, work graph and projects board: assets/{hero,work,projects}-{wide,narrow}-{light,dark}.svg"""
+"""Build the hero, work and projects art: assets/{hero,work,projects}-{wide,narrow}-{light,dark}.svg"""
 
 import os
 
-from render import Svg, faces, header, panel, wrap
+from render import Svg, block, cuboid, faces, tab, wrap
 
 ASSETS = os.path.join(os.path.dirname(__file__), "..", "assets")
 LAYOUTS = {"wide": 840, "narrow": 400}
-EASE = "cubic-bezier(.2,.7,.1,1)"
-GAP = 14  # transparent space under each panel, so stacked panels don't touch
+GAP = 18  # transparent space under each image, so stacked sections breathe
 
-TAGLINE = ("Backends that answer in 30 ms, AI agents with real tools, "
-           "and a habit of fixing bugs in other people's repos.")
+BIO = ("Software engineer building production AI products, scalable backend systems "
+       "and customer-facing applications.")
+STATS = [("10+", "HACKATHON WINS"), ("10,000+", "DAILY USERS"), ("2.5M+", "BUSINESSES SERVED")]
 
 # ---------------------------------------------------------------- hero
+
+
+def floor(s, x0, x1, y0, y1, vx):
+    """A perspective grid floor between y0 (the horizon) and y1, vanishing at (vx, y0)."""
+    lines = []
+    depth = y1 - y0
+    for k in range(1, 7):
+        y = y0 + depth * (k / 6.0) ** 1.7
+        lines.append("M%.1f %.1fH%.1f" % (x0, y, x1))
+    spread = (x1 - x0) * 1.6
+    n = 12
+    for k in range(-n, n + 1):
+        bx = vx + spread * k / n
+        lines.append("M%.1f %.1fL%.1f %.1f" % (vx + (bx - vx) * 0.22, y0 + depth * 0.22, bx, y1))
+    s.extra.append('<clipPath id="fl"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f"/></clipPath>' % (x0, y0, x1 - x0, depth))
+    s.raw('<path class="grid" stroke-width="1" clip-path="url(#fl)" d="%s"/>' % "".join(lines))
+    s.raw('<line class="rule" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke-width="1.5"/>' % (x0, y0, x1, y0))
 
 
 def hero(layout, scheme):
     f = faces()
     W = LAYOUTS[layout]
     wide = layout == "wide"
-    pad = 36 if wide else 20
-    inner = W - 2 * pad
-    label = "Tejas Mehra. %s Path so far: BillCut, Swipe (YC S21), upstream pull requests. Next: SDE Intern at Amazon, January 2027." % TAGLINE
-    mono = 12.5 if wide else 11
-    track = 0.09 if wide else 0.07
+    pad = 32 if wide else 20
+    sh = 7 if wide else 5  # hard shadow depth of the frame
+    fw = W - sh - 2
+    inner = fw - 2 * pad
+    label = ("Tejas Mehra, software engineer. %s 10+ hackathon wins, products used by 10,000+ people daily, "
+             "platforms serving 2.5M+ businesses. Next: SDE Intern at Amazon, January 2027." % BIO)
 
-    name_size = 128 if wide else 84
-    lead = name_size * 0.98
-    tag_size = 23 if wide else 18.5
-    tag_lead = tag_size * 1.32
+    s = Svg(W, 10, scheme, label)
+    body, saved = [], s.body
+    s.body = body
 
-    y = pad + 18  # prompt line
-    prompt_y = y
-    y += 26 + name_size * 0.72
-    name_y = [y] if wide else [y, y + lead]
-    y = name_y[-1] + name_size * 0.30 + 30
-    tag_lines = wrap(f["italic"], TAGLINE, tag_size, inner if not wide else 700)
-    tag_y = []
-    for _ in tag_lines:
-        tag_y.append(y)
-        y += tag_lead
-    ruler_y = y - tag_lead + 50
-
-    next_parts = ["AMAZON", "SDE INTERN", "JAN 2027"]
-    next_text = "  ·  ".join(next_parts)
-    nt = f["mono"].width(next_text, mono, track)
-    nw = f["monom"].width("NEXT", mono, track)
-    marker_x = pad + inner - nt - 14 - nw
-    if not wide:
-        marker_x = pad + inner - 40
-    label_y = ruler_y + 30
-    next_y = label_y if wide else label_y + 21
-    H = int(next_y + pad - 2)
-
-    s = Svg(W, H, scheme, label)
-    s.css = (
-        ".tick{stroke:%s}.tickm{stroke:%s}.outline{fill:none;stroke:%s}"
-        "@media (prefers-reduced-motion: no-preference){"
-        ".prog{transform-origin:%dpx 0;animation:grow 2.4s %s .2s both}"
-        ".mk{animation:slide 2.4s %s .2s both}"
-        "@keyframes grow{from{transform:scaleX(0)}}"
-        "@keyframes slide{from{transform:translateX(-%dpx)}}}"
-    ) % (s.p["grid"], s.p["mute"], s.p["acc"], pad, EASE, EASE, marker_x - pad)
-    panel(s, 0.5, 0.5, W - 1, H - 1, r=18, glow=(0.92, 0.05), glow_r=0.6)
-    s.h = H + GAP
-
-    # prompt line
-    w = s.text(f["monom"], "$", pad, prompt_y, mono, "acc")
-    s.text(f["mono"], "whoami", pad + w + 9, prompt_y, mono, "mute", tracking=0.02)
-
-    # name: first name solid, last name as an accent outline
-    d = f["display"]
-    scale = name_size / d.upem
-    stroke = 'stroke-width="%.1f"' % (1.7 / scale)
-    x0 = pad - name_size * 0.035
+    y = 1 + pad + 12
+    s.text(f["pixel"], "SOFTWARE ENGINEER", 1 + pad, y, 16, "acc", tracking=0.04)
     if wide:
-        tw = s.text(d, "Tejas", x0, name_y[0], name_size, "ink")
-        s.text(d, "Mehra", x0 + tw + name_size * 0.24, name_y[0], name_size, "outline", attrs=stroke)
-    else:
-        s.text(d, "Tejas", x0, name_y[0], name_size, "ink")
-        s.text(d, "Mehra", x0, name_y[1], name_size, "outline", attrs=stroke)
+        s.text(f["mono"], "AI  /  BACKEND  /  PRODUCT", 1 + pad + inner, y - 2, 11.5, "mute", anchor="end", tracking=0.1)
 
-    for line, yy in zip(tag_lines, tag_y):
-        s.text(f["italic"], line, pad, yy, tag_size, "ink")
+    # The name: wide block capitals, extruded down and to the right.
+    depth = 10 if wide else 7
+    lines = ["TEJAS MEHRA"] if wide else ["TEJAS", "MEHRA"]
+    unit = max(f["block"].width(l, 1, 0.01) for l in lines)
+    size = min(86 if wide else 74, (inner - depth - 4) / unit)
+    cap = size * 0.70
+    lead = cap + depth + 14
+    y += 26 + cap
+    marks = []
+    for i, l in enumerate(lines):
+        g, _ = s.glyphs(f["block"], l, 1 + pad - size * 0.02, y + i * lead, size, tracking=0.01)
+        marks.append(g)
+    s.extrude("name", "".join(marks), depth, front="ink", side="acc", fcls="pop")
+    y += (len(lines) - 1) * lead + depth
 
-    # ruler: a hairline with ticks; the accent bar runs from the start to "next" once, then rests.
-    ticks = []
-    for i in range(0, inner + 1, 8):
-        major = i % 40 == 0
-        h = 7 if major else 3
-        xx = pad + i
-        ticks.append('<line class="%s" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/>' % ("tickm" if major else "tick", xx + .5, ruler_y - h, xx + .5, ruler_y))
-    s.raw('<g stroke-width="1">%s</g>' % "".join(ticks))
-    s.raw('<line class="rule" x1="%d" y1="%.1f" x2="%d" y2="%.1f" stroke-width="1"/>' % (pad, ruler_y + .5, pad + inner, ruler_y + .5))
-    s.raw('<line class="ruleacc prog" x1="%d" y1="%.1f" x2="%.1f" y2="%.1f" stroke-width="3" stroke-linecap="round"/>' % (pad, ruler_y + .5, marker_x, ruler_y + .5))
-    s.raw('<g class="mk"><circle class="ruleacc" cx="%.1f" cy="%.1f" r="8" stroke-width="1.5" opacity=".45"/>'
-          '<circle class="dot" cx="%.1f" cy="%.1f" r="4.5"/></g>' % (marker_x, ruler_y + .5, marker_x, ruler_y + .5))
+    bsize, blead = (18, 26) if wide else (16, 23)
+    y += 22 + bsize
+    for line in wrap(f["sans"], BIO, bsize, inner if not wide else 600):
+        s.text(f["sans"], line, 1 + pad, y, bsize, "ink")
+        y += blead
+    y -= blead
 
-    path = "BILLCUT  →  SWIPE (YC S21)  →  UPSTREAM"
-    s.text(f["mono"], path, pad, label_y, mono, "mute", tracking=track)
-    if wide:
-        s.text(f["monom"], "NEXT", marker_x, next_y, mono, "acc", tracking=track)
-        s.text(f["mono"], next_text, pad + inner, next_y, mono, "ink", anchor="end", tracking=track)
-    else:
-        s.text(f["monom"], "NEXT", pad, next_y, mono, "acc", tracking=track)
-        s.text(f["mono"], next_text, pad + nw + 12, next_y, mono, "ink", tracking=track)
+    # HUD: three counters and what is next, standing on a perspective floor.
+    horizon = y + 26
+    cols = 4 if wide else 2
+    tgap = 14 if wide else 12
+    tw = (inner - tgap * (cols - 1) - 4) / cols
+    th = 66 if wide else 62
+    tiles = list(STATS) + [("AMAZON", "SDE INTERN · JAN 2027" if wide else "JAN 2027")]
+    rows = (len(tiles) + cols - 1) // cols
+    ty0 = horizon + 22
+    fy1 = ty0 + rows * (th + tgap) - tgap + 24
+    floor_svg = []
+    s.body = floor_svg
+    floor(s, 1.75, fw + 0.25, horizon, fy1, 1 + fw / 2)
+    s.body = body
+    for i, (num, lab) in enumerate(tiles):
+        r, c = divmod(i, cols)
+        tx = 1 + pad + c * (tw + tgap)
+        ty = ty0 + r * (th + tgap)
+        nxt = num == "AMAZON"
+        block(s, tx, ty, tw, th, depth=4, shadow="acc" if nxt else "shade")
+        s.text(f["head"], num, tx + 14, ty + 36, 22 if wide else 20, "acc" if nxt else "ink")
+        s.text(f["mono"], lab, tx + 14, ty + th - 14, 10.5 if wide else 10, "mute", tracking=0.06)
+        if nxt:
+            s.text(f["monom"], "NEXT", tx + tw - 12, ty + 19, 10.5 if wide else 10, "acc", anchor="end", tracking=0.1)
+    H = int(fy1 + 1)
+
+    s.body = saved
+    s.raw('<path class="shade" d="M%.1f %.1fh%dv%.1fh%.1fv%dh%.1fz"/>' % (1 + fw, 1 + sh, sh, H - 1, -fw, -sh, fw - sh))
+    s.raw('<rect class="bgf" x="1" y="1" width="%.1f" height="%.1f"/>' % (fw, H - 1))
+    s.body.extend(floor_svg)
+    s.body.extend(body)
+    s.raw('<rect class="line" x="1" y="1" width="%.1f" height="%.1f" stroke-width="2"/>' % (fw, H - 1))
+    s.h = H + sh + GAP
+    # One animation: the name starts flat and rises out of the page in 1 px steps, once. The resting state
+    # is the final state, and nothing moves for readers who ask for reduced motion.
+    s.css = ("@media (prefers-reduced-motion: no-preference){"
+             ".pop{animation:pop .9s steps(%d,end) .3s both}"
+             "@keyframes pop{from{transform:translate(%dpx,%dpx)}}}" % (depth, depth, depth))
     return s.render()
 
 
-# ---------------------------------------------------------------- work graph
+# ---------------------------------------------------------------- work: three levels and the trophies
 
-ROWS = [
-    dict(lane=0, when="Jan 2027", title="Amazon", tag="HEAD → main", meta=["SDE Intern."], node="head"),
-    dict(lane=1, when="Dec 2026", title="Upstream pull requests", tag="upstream",
-         meta=["Apache Iceberg, Jenkins, AWS SDK for Java v2, Microsoft java-debug. Ledger below."]),
-    dict(lane=0, when="May – Jul 2026", title="Swipe (YC S21)",
-         meta=["SDE Intern. Built a production MCP server exposing 25+ ERP tools to AI agents: "
-               "OAuth2 PKCE, JSON-RPC, Redis.", "Cut product search latency 95%, to under 30 ms."]),
-    dict(lane=0, when="Dec 2025 – Feb 2026", title="BillCut",
-         meta=["AI & Backend Intern. Backend and LLM workflows for BillGPT, serving 10,000+ daily users."]),
-    dict(lane=2, when="", title="Lerno.ai", tag="hackathons · 10+ wins",
-         meta=["Google CodeClash 2.0, 1st of 5,000+ teams."]),
-    dict(lane=2, when="", title="WaveWatch", meta=["Smart India Hackathon, winner."]),
-    dict(lane=2, when="", title="Prognos AI", meta=["Patent granted, No. 202511021587."]),
+LEVELS = [
+    dict(n=3, name="Amazon", role="SDE Intern", when="JAN 2027", next=True, meta=[]),
+    dict(n=2, name="Swipe (YC S21)", role="SDE Intern", when="MAY – JUL 2026",
+         meta=["Built a production MCP server exposing 25+ ERP tools to AI agents: OAuth2 PKCE, JSON-RPC, Redis.",
+               "Cut product search latency 95%, to under 30 ms."]),
+    dict(n=1, name="BillCut", role="AI & Backend Intern", when="DEC 2025 – FEB 2026",
+         meta=["Backend and LLM workflows for BillGPT, serving 10,000+ daily users."]),
 ]
+TROPHIES = [
+    ("Lerno.ai", "1st of 5,000+ teams, Google CodeClash 2.0."),
+    ("WaveWatch", "Winner, Smart India Hackathon."),
+    ("Prognos AI", "Patent granted, No. 202511021587."),
+]
+
+
+def stairs(s, f, cx, ground, a, unit):
+    """Three isometric platforms rising to the right, one per level; the last one is next."""
+    step = a * 1.32
+    spots = [(cx - step, ground + step / 2, 1), (cx, ground, 2), (cx + step, ground - step / 2, 3)]
+    for bx, by, n in reversed(spots):
+        nxt = n == 3
+        h = unit * n
+        cuboid(s, bx, by, a, h, ("atop", "aleft", "aright") if nxt else ("top", "left", "right"))
+    # a marker over the next level
+    bx, by, n = spots[2]
+    cy = by - unit * n - a / 2 - 30
+    s.raw('<path class="atop" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % (bx, cy - 15, bx - 10, cy, bx, cy + 15, bx, cy - 15))
+    s.raw('<path class="aright" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % (bx, cy - 15, bx + 10, cy, bx, cy + 15))
+    s.raw('<path class="line" stroke-width="1.25" stroke-linejoin="round" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>'
+          % (bx, cy - 15, bx + 10, cy, bx, cy + 15, bx - 10, cy))
+    s.raw('<ellipse class="side" cx="%.1f" cy="%.1f" rx="10" ry="4" opacity=".18"/>' % (bx, cy + 26))
 
 
 def work(layout, scheme):
     f = faces()
     W = LAYOUTS[layout]
     wide = layout == "wide"
-    pad = 36 if wide else 20
-    label = ("Work, drawn as a commit graph. BillCut, AI and Backend Intern, Dec 2025 to Feb 2026: backend and LLM "
-             "workflows for BillGPT, 10,000+ daily users. Swipe (YC S21), SDE Intern, May to Jul 2026: production MCP "
-             "server exposing 25+ ERP tools to AI agents, product search latency cut 95% to under 30 ms. Upstream pull "
-             "requests from Dec 2026 to Apache Iceberg, Jenkins, AWS SDK for Java v2 and Microsoft java-debug. "
-             "Next, at HEAD: Amazon, SDE Intern, Jan 2027. On a side branch, 10+ hackathon wins: Lerno.ai, "
-             "1st of 5,000+ teams at Google CodeClash 2.0; WaveWatch, Smart India Hackathon winner; Prognos AI, "
+    label = ("Work, drawn as three levels. Level 1: BillCut, AI and Backend Intern, Dec 2025 to Feb 2026: backend "
+             "and LLM workflows for BillGPT, 10,000+ daily users. Level 2: Swipe (YC S21), SDE Intern, May to Jul "
+             "2026: production MCP server exposing 25+ ERP tools to AI agents, product search latency cut 95% to "
+             "under 30 ms. Level 3, next: Amazon, SDE Intern, Jan 2027. Achievements, 10+ hackathon wins: Lerno.ai, "
+             "1st of 5,000+ teams at Google CodeClash 2.0; WaveWatch, winner of Smart India Hackathon; Prognos AI, "
              "patent granted.")
-    title_size, meta_size, date_size = (19, 12.5, 12) if wide else (17, 11.5, 11)
-    lane_gap = 24 if wide else 18
-    lane_x0 = pad + 184 if wide else pad + 10
-    text_x = lane_x0 + 2 * lane_gap + (34 if wide else 22)
-    text_w = W - pad - text_x
-    meta_lead = 19 if wide else 17
-    hsize = 12.5 if wide else 11
-    top = pad + 14
-
     s = Svg(W, 10, scheme, label)
-    s.css = ".lane{stroke:%s;fill:none}.lane2{stroke:%s;fill:none}" % (s.p["mute"], s.p["acc"])
-    body = []  # drawn after the panel
-    s.body, saved = body, s.body
+    right_w = W - 6
+    y = tab(s, f, 0, 0, "WORK", 16, "LEVEL SELECT", right_w)
 
-    y = top + 64
-    nodes = []
-    for r in ROWS:
-        if not wide and r["when"]:
-            s.text(f["mono"], r["when"].upper(), text_x, y, date_size, "mute", tracking=0.06)
-            y += 22
-        ty = y
-        tw = s.text(f["serifm"], r["title"], text_x, ty, title_size, "ink")
-        if r.get("tag"):
-            head = r.get("node") == "head"
-            tag = r["tag"]
-            tag_face = f["monom"] if head else f["mono"]
-            tag_w = tag_face.width(tag, meta_size - 1, 0.04) + 16
-            tx = text_x + tw + 12
-            tyy = ty
-            if tx + tag_w > W - pad:
-                y += meta_lead + 4
-                tx, tyy = text_x, y
-            # a small rounded chip, like a git ref
-            s.raw('<rect class="%s" x="%.1f" y="%.1f" width="%.1f" height="19" rx="9.5" stroke-width="1"/>'
-                  % ("ruleacc" if head else "rule", tx, tyy - 14, tag_w))
-            s.text(tag_face, tag, tx + 8, tyy - 0.5, meta_size - 1, "acc" if head else "mute", tracking=0.04)
-        if wide and r["when"]:
-            s.text(f["mono"], r["when"].upper(), lane_x0 - 28, ty, date_size, "mute", anchor="end", tracking=0.04)
-        y += meta_lead + 4
-        for para in r["meta"]:
-            for line in wrap(f["mono"], para, meta_size, text_w):
-                s.text(f["mono"], line, text_x, y, meta_size, "mute")
-                y += meta_lead
-        nodes.append((r, lane_x0 + r["lane"] * lane_gap, ty - title_size * 0.30))
-        y += 26 if wide else 22
-    H = int(y - (26 if wide else 22) + pad - 4)
-    s.h = H
+    if wide:
+        art_w = 300
+        stairs(s, f, art_w / 2 + 4, y + 250, 52, 34)
+        text_x = art_w + 40
+    else:
+        stairs(s, f, W / 2, y + 222, 46, 30)
+        text_x = 0
+        y += 282
+    text_w = right_w - text_x
 
-    pos = {i: (x, cy) for i, (_, x, cy) in enumerate(nodes)}
-    mx, ux, hx = lane_x0, lane_x0 + lane_gap, lane_x0 + 2 * lane_gap
-    lane_top = top + 30
-    edges = []
-    # main: BillCut -> Swipe -> Amazon
-    edges.append('<path class="lane" d="M%d %.1fV%.1f"/>' % (mx, pos[3][1], pos[0][1]))
-    # upstream forks from main after Swipe and is still going
-    fork = pos[2][1] - 16
-    bend = fork - 22
-    edges.append('<path class="lane2" d="M%d %.1fC%d %.1f %d %.1f %d %.1fV%.1f"/>'
-                 % (mx, fork, mx, bend + 4, ux, fork - 2, ux, bend, pos[1][1]))
-    edges.append('<path class="lane2" stroke-dasharray="3 4" d="M%d %.1fV%.1f"/>' % (ux, pos[1][1], lane_top))
-    # hackathons: a side branch that runs the whole length
-    edges.append('<path class="lane" d="M%d %.1fV%.1f"/>' % (hx, pos[6][1], pos[4][1]))
-    edges.append('<path class="lane" stroke-dasharray="3 4" d="M%d %.1fV%.1f"/>' % (hx, pos[4][1], lane_top))
-    graph = ['<g stroke-width="1.75">%s</g>' % "".join(edges)]
-    for r, x, cy in nodes:
-        kind = r.get("node", "commit")
-        if kind == "head":
-            graph.append('<circle cx="%d" cy="%.1f" r="22" fill="url(#halo)"/>' % (x, cy))
-            graph.append('<circle class="ruleacc" cx="%d" cy="%.1f" r="10" stroke-width="1.5"/>' % (x, cy))
-            graph.append('<circle class="dot" cx="%d" cy="%.1f" r="5.5"/>' % (x, cy))
-        elif r["lane"] == 1:
-            graph.append('<circle class="dot" cx="%d" cy="%.1f" r="5"/>' % (x, cy))
-        else:
-            graph.append('<circle class="hollow" cx="%d" cy="%.1f" r="%s" stroke-width="1.75"/>' % (x, cy, "5" if r["lane"] == 0 else "4.5"))
-    s.extra.append('<radialGradient id="halo"><stop offset="0" stop-color="%s" stop-opacity=".45"/>'
-                   '<stop offset="1" stop-color="%s" stop-opacity="0"/></radialGradient>' % (s.p["acc"], s.p["acc"]))
+    ly = y + 38
+    for lv in LEVELS:
+        nxt = lv.get("next")
+        s.text(f["monom"] if nxt else f["mono"], "LVL %d  ·  %s%s" % (lv["n"], lv["when"], "  ·  NEXT" if nxt else ""),
+               text_x, ly, 11.5, "acc" if nxt else "mute", tracking=0.08)
+        ly += 27
+        w = s.text(f["head"], lv["name"], text_x, ly, 21 if wide else 19, "ink")
+        s.text(f["sans"], lv["role"], text_x + w + 10, ly, 15, "mute")
+        ly += 8
+        for para in lv["meta"]:
+            for line in wrap(f["sans"], para, 14.5, text_w):
+                ly += 21
+                s.text(f["sans"], line, text_x, ly, 14.5, "ink")
+        ly += 34
+    y = max(ly, y + 300 if wide else 0) - 6
 
-    s.body = saved
-    panel(s, 0.5, 0.5, W - 1, H - 1, glow=(0.06, 0.0), glow_r=0.45)
-    s.h = H + GAP
-    header(s, f, pad, top, W - 2 * pad, "WORK", "git log --graph", hsize)
-    s.raw('<line class="edge" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>' % (pad, top + 16.5, W - pad, top + 16.5))
-    s.body.extend(graph)
-    s.body.extend(body)
+    y = tab(s, f, 0, y, "ACHIEVEMENTS", 16, "10+ HACKATHON WINS", right_w) + 22
+    cols = 3 if wide else 1
+    gap = 16
+    cw = (right_w - gap * (cols - 1)) / cols
+    ch = 92 if wide else 74
+    for i, (name, detail) in enumerate(TROPHIES):
+        r, c = divmod(i, cols)
+        x = c * (cw + gap)
+        ty = y + r * (ch + gap)
+        block(s, x, ty, cw, ch, depth=5)
+        cuboid(s, x + 26, ty + 40 if wide else ty + 44, 11, 14, ("atop", "aleft", "aright"))
+        s.text(f["head"], name, x + 50, ty + 34 if wide else ty + 31, 17, "ink")
+        for k, line in enumerate(wrap(f["sans"], detail, 13.5, cw - 64)):
+            s.text(f["sans"], line, x + 50, (ty + 56 if wide else ty + 53) + k * 19, 13.5, "mute")
+    rows = (len(TROPHIES) + cols - 1) // cols
+    s.h = int(y + rows * (ch + gap) - gap + 5 + GAP)
     return s.render()
 
 
-# ---------------------------------------------------------------- projects (the four pinned repositories)
+# ---------------------------------------------------------------- projects: the four pinned repositories
 
 PROJECTS = [
     dict(name="Blastoise", lang="PYTHON",
@@ -235,7 +219,7 @@ PROJECTS = [
     dict(name="RustRush", lang="GO",
          desc="Benchmarks a Go, Python or Node.js hot path against a Rust rewrite. Checks the outputs match "
               "first, then tells you whether the rewrite is worth it.",
-         foot="paired runs · p50 / p95 / p99"),
+         foot="$ go run ./cmd/rustrush demo"),
     dict(name="Lerno", lang="TYPESCRIPT",
          desc="An AI learning platform that turns a concept into a visual explanation. "
               "1st of 5,000+ teams at Google CodeClash 2.0.",
@@ -251,57 +235,39 @@ def projects(layout, scheme):
     f = faces()
     W = LAYOUTS[layout]
     wide = layout == "wide"
-    pad = 36 if wide else 20
-    hsize = 12.5 if wide else 11
-    top = pad + 14
     label = "Projects. " + " ".join("%s (%s): %s" % (p["name"], p["lang"].title(), p["desc"]) for p in PROJECTS)
-    cols = 2 if wide else 1
-    gap = 16
-    cw = (W - 2 * pad - gap * (cols - 1)) / cols
-    cpad = 22 if wide else 18
-    name_size = 30 if wide else 27
-    desc_size, desc_lead = (15.5, 21.5) if wide else (15, 20.5)
-    mono = 11.5 if wide else 11
-
     s = Svg(W, 10, scheme, label)
-    cards = []
-    for p in PROJECTS:
-        lines = wrap(f["serif"], p["desc"], desc_size, cw - 2 * cpad)
-        cards.append((p, lines))
-    rows = [cards[i:i + cols] for i in range(0, len(cards), cols)]
-
-    body, saved = [], s.body
-    s.body = body
-    y = top + 34
+    right_w = W - 7
+    y = tab(s, f, 0, 0, "PROJECTS", 16, "PINNED", right_w) + 22
+    cols = 2 if wide else 1
+    gap = 18
+    cw = (right_w - gap * (cols - 1)) / cols
+    cp = 20
+    dsize, dlead = 14.5, 21
+    cards = [(p, wrap(f["sans"], p["desc"], dsize, cw - 2 * cp)) for p in PROJECTS]
     n = 0
-    for row in rows:
-        max_lines = max(len(l) for _, l in row)
-        ch = cpad + 14 + 18 + name_size * 0.75 + 14 + max_lines * desc_lead + 18 + 26 + cpad - 8
+    for i in range(0, len(cards), cols):
+        row = cards[i:i + cols]
+        nl = max(len(l) for _, l in row)
+        ch = cp + 10 + 34 + nl * dlead + 22 + 22 + cp - 4
         for c, (p, lines) in enumerate(row):
             n += 1
-            x = pad + c * (cw + gap)
-            s.raw('<rect class="card" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="12" stroke-width="1"/>' % (x + .5, y + .5, cw - 1, ch - 1))
-            yy = y + cpad + 10
-            s.text(f["monom"], "%02d" % n, x + cpad, yy, mono, "acc", tracking=0.08)
-            s.text(f["mono"], p["lang"], x + cw - cpad, yy, mono, "mute", anchor="end", tracking=0.1)
-            yy += 18 + name_size * 0.75
-            s.text(f["display"], p["name"], x + cpad - 1, yy, name_size, "ink")
-            yy += 14 + desc_lead * 0.8
+            x = c * (cw + gap)
+            block(s, x, y, cw, ch, depth=6)
+            yy = y + cp + 8
+            s.text(f["pixel"], "%02d" % n, x + cp, yy + 2, 16, "acc")
+            s.text(f["mono"], p["lang"], x + cw - cp, yy, 11, "mute", anchor="end", tracking=0.1)
+            yy += 34
+            s.text(f["head"], p["name"], x + cp, yy, 24, "ink")
             for line in lines:
-                s.text(f["serif"], line, x + cpad, yy, desc_size, "ink")
-                yy += desc_lead
-            fy = y + ch - cpad - 2
-            s.raw('<line class="edge" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/>' % (x + cpad, fy - 22.5, x + cw - cpad, fy - 22.5))
-            s.text(f["mono"], p["foot"], x + cpad, fy, mono, "mute")
+                yy += dlead
+                s.text(f["sans"], line, x + cp, yy + 4, dsize, "ink")
+            fy = y + ch - cp
+            s.raw('<line class="rule" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke-dasharray="2 3"/>'
+                  % (x + cp, fy - 22.5, x + cw - cp, fy - 22.5))
+            s.text(f["mono"], p["foot"], x + cp, fy, 12, "mute")
         y += ch + gap
-    H = int(y - gap + pad - 8)
-    s.h = H
-    s.body = saved
-    panel(s, 0.5, 0.5, W - 1, H - 1, glow=(0.95, 1.0), glow_r=0.5)
-    s.h = H + GAP
-    header(s, f, pad, top, W - 2 * pad, "PROJECTS", "pinned", hsize)
-    s.raw('<line class="edge" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>' % (pad, top + 16.5, W - pad, top + 16.5))
-    s.body.extend(body)
+    s.h = int(y - gap + 6 + GAP)
     return s.render()
 
 
