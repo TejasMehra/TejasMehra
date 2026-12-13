@@ -7,6 +7,7 @@ from render import Svg, faces, header, panel, wrap
 ASSETS = os.path.join(os.path.dirname(__file__), "..", "assets")
 LAYOUTS = {"wide": 840, "narrow": 400}
 EASE = "cubic-bezier(.2,.7,.1,1)"
+GAP = 14  # transparent space under each panel, so stacked panels don't touch
 
 TAGLINE = ("Backends that answer in 30 ms, AI agents with real tools, "
            "and a habit of fixing bugs in other people's repos.")
@@ -62,6 +63,7 @@ def hero(layout, scheme):
         "@keyframes slide{from{transform:translateX(-%dpx)}}}"
     ) % (s.p["grid"], s.p["mute"], s.p["acc"], pad, EASE, EASE, marker_x - pad)
     panel(s, 0.5, 0.5, W - 1, H - 1, r=18, glow=(0.92, 0.05), glow_r=0.6)
+    s.h = H + GAP
 
     # prompt line
     w = s.text(f["monom"], "$", pad, prompt_y, mono, "acc")
@@ -215,6 +217,7 @@ def work(layout, scheme):
 
     s.body = saved
     panel(s, 0.5, 0.5, W - 1, H - 1, glow=(0.06, 0.0), glow_r=0.45)
+    s.h = H + GAP
     header(s, f, pad, top, W - 2 * pad, "WORK", "git log --graph", hsize)
     s.raw('<line class="edge" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>' % (pad, top + 16.5, W - pad, top + 16.5))
     s.body.extend(graph)
@@ -295,6 +298,7 @@ def projects(layout, scheme):
     s.h = H
     s.body = saved
     panel(s, 0.5, 0.5, W - 1, H - 1, glow=(0.95, 1.0), glow_r=0.5)
+    s.h = H + GAP
     header(s, f, pad, top, W - 2 * pad, "PROJECTS", "pinned", hsize)
     s.raw('<line class="edge" x1="%d" y1="%.1f" x2="%d" y2="%.1f"/>' % (pad, top + 16.5, W - pad, top + 16.5))
     s.body.extend(body)
