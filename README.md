@@ -2,23 +2,24 @@
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="assets/hero-narrow-dark.svg">
   <source media="(prefers-color-scheme: dark)" srcset="assets/hero-wide-dark.svg">
   <source media="(max-width: 600px)" srcset="assets/hero-narrow-light.svg">
-  <img src="assets/hero-wide-light.svg" width="100%" alt="Tejas Mehra. Delhi. B.Tech CS (AI and ML) at Manipal University Jaipur, graduating July 2027. Next: SDE Intern at Amazon, January 2027.">
+  <img src="assets/hero-wide-light.svg" width="100%" alt="Tejas Mehra. Backends that answer in 30 ms, AI agents with real tools, and a habit of fixing bugs in other people's repos. Path so far: BillCut, Swipe (YC S21), upstream pull requests. Next: SDE Intern at Amazon, January 2027.">
 </picture>
-
-<!-- YOUR SENTENCE GOES HERE, verbatim. -->
-
-<!-- WHAT I'M INTO RIGHT NOW GOES HERE. -->
 
 <picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="assets/work-narrow-dark.svg">
   <source media="(prefers-color-scheme: dark)" srcset="assets/work-wide-dark.svg">
   <source media="(max-width: 600px)" srcset="assets/work-narrow-light.svg">
-  <img src="assets/work-wide-light.svg" width="100%" alt="Work, drawn as a commit graph. BillCut, AI and Backend Intern, Dec 2025 to Feb 2026: backend and LLM workflows for BillGPT, 10,000+ daily users. Swipe (YC S21), SDE Intern, May to Jul 2026: production MCP server with 25+ ERP tools for AI agents, product search latency cut 95% to under 30 ms. Upstream pull requests from Dec 2026. Next: Amazon, SDE Intern, Jan 2027. Side branch: 10+ hackathon wins, including Lerno.ai (1st of 5,000+ teams, Google CodeClash 2.0), WaveWatch (Smart India Hackathon winner) and Prognos AI (patent granted).">
+  <img src="assets/work-wide-light.svg" width="100%" alt="Work, drawn as a commit graph. BillCut, AI and Backend Intern, Dec 2025 to Feb 2026: backend and LLM workflows for BillGPT, 10,000+ daily users. Swipe (YC S21), SDE Intern, May to Jul 2026: production MCP server with 25+ ERP tools for AI agents, product search latency cut 95% to under 30 ms. Upstream pull requests from Dec 2026. At HEAD: Amazon, SDE Intern, Jan 2027. Side branch: 10+ hackathon wins, including Lerno.ai (1st of 5,000+ teams, Google CodeClash 2.0), WaveWatch (Smart India Hackathon winner) and Prognos AI (patent granted).">
 </picture>
 
-**[Blastoise](https://github.com/TejasMehra/blastoise)** reads your Postgres migration and your live database, and tells you what it will lock, for how long, and whether it can be undone, before you run it. `pip install pgblastoise`
+<picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="assets/projects-narrow-dark.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/projects-wide-dark.svg">
+  <source media="(max-width: 600px)" srcset="assets/projects-narrow-light.svg">
+  <img src="assets/projects-wide-light.svg" width="100%" alt="Projects. Blastoise (Python): reads your Postgres migration and your live database and tells you what it will lock, for how long, and whether it can be undone. RustRush (Go): benchmarks a Go, Python or Node.js hot path against a Rust rewrite. Lerno (TypeScript): an AI learning platform that turns a concept into a visual explanation, 1st of 5,000+ teams at Google CodeClash 2.0. GradeX (JavaScript): an exam portal that grades written answers with an LLM and flags copied answers.">
+</picture>
 
-**Vesper** is an animation engine for algorithm lessons, written from scratch in Go.
+[Blastoise](https://github.com/TejasMehra/Blastoise) · [RustRush](https://github.com/TejasMehra/RustRush) · [Lerno](https://github.com/TejasMehra/Lerno) · [GradeX](https://github.com/TejasMehra/GradeX)
 
 <picture>
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="assets/upstream-narrow-dark.svg">

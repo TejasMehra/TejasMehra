@@ -13,6 +13,7 @@ import uharfbuzz as hb
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
+from fontTools.varLib.instancer import OverlapMode
 
 FONT_DIR = os.path.join(os.path.dirname(__file__), "fonts")
 
@@ -24,6 +25,8 @@ PALETTES = {
         "mute": "#59636e",
         "rule": "#d1d9e0",
         "faint": "#eff2f5",
+        "panel": "#f6f8fa",
+        "grid": "#c9d1d9",
         "acc": "#b8401f",
     },
     "dark": {
@@ -32,16 +35,20 @@ PALETTES = {
         "mute": "#9198a1",
         "rule": "#3d444d",
         "faint": "#151b23",
+        "panel": "#111720",
+        "grid": "#363e4a",
         "acc": "#f0865d",
     },
 }
 
 
 class Face:
-    def __init__(self, key, filename, axes=None, features=None):
+    def __init__(self, key, filename, axes=None, features=None, merge=False):
         font = TTFont(os.path.join(FONT_DIR, filename))
         if axes:
-            font = instancer.instantiateVariableFont(font, axes)
+            # merge=True removes overlapping contours, so the glyphs can be stroked as outlines.
+            mode = OverlapMode.REMOVE if merge else OverlapMode.KEEP_AND_SET_FLAGS
+            font = instancer.instantiateVariableFont(font, axes, overlap=mode)
         buf = io.BytesIO()
         font.save(buf)
         data = buf.getvalue()
@@ -82,7 +89,8 @@ class Face:
 def faces():
     return {
         # Newsreader at its display optical size for headings, text size for titles.
-        "display": Face("d", "Newsreader[opsz,wght].ttf", {"opsz": 72, "wght": 560}),
+        "display": Face("d", "Newsreader[opsz,wght].ttf", {"opsz": 72, "wght": 560}, merge=True),
+        "italic": Face("i", "Newsreader-Italic[opsz,wght].ttf", {"opsz": 24, "wght": 420}),
         "serif": Face("s", "Newsreader[opsz,wght].ttf", {"opsz": 16, "wght": 450}),
         "serifm": Face("t", "Newsreader[opsz,wght].ttf", {"opsz": 16, "wght": 560}),
         "mono": Face("m", "IBMPlexMono-Regular.ttf"),
@@ -115,6 +123,7 @@ class Svg:
         self.label = label
         self.css = css
         self.defs = {}
+        self.extra = []
         self.body = []
 
     def text(self, face, s, x, y, size, cls="ink", anchor="start", tracking=0.0, attrs=""):
@@ -148,15 +157,46 @@ class Svg:
             ".ink{fill:%s}.mute{fill:%s}.acc{fill:%s}"
             ".rule{stroke:%s;fill:none}.ruleacc{stroke:%s;fill:none}"
             ".dot{fill:%s}.hollow{fill:%s;stroke:%s}.faint{fill:%s}"
-            % (p["ink"], p["mute"], p["acc"], p["rule"], p["acc"], p["acc"], p["bg"], p["mute"], p["faint"])
+            ".panel{fill:%s}.card{fill:%s;stroke:%s}.edge{fill:none;stroke:%s}"
+            % (p["ink"], p["mute"], p["acc"], p["rule"], p["acc"], p["acc"], p["bg"], p["mute"], p["faint"],
+               p["panel"], p["bg"], p["rule"], p["rule"])
         )
-        defs = "".join('<path id="%s" d="%s"/>' % (k, v) for k, v in sorted(self.defs.items()))
+        defs = "".join(self.extra) + "".join('<path id="%s" d="%s"/>' % (k, v) for k, v in sorted(self.defs.items()))
         return (
             '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" '
             'role="img" aria-label="%s"><title>%s</title><style>%s%s</style><defs>%s</defs>%s</svg>\n'
             % (self.w, self.h, self.w, self.h, esc(self.label), esc(self.label), base, self.css, defs,
                "".join(self.body))
         )
+
+
+def panel(s, x, y, w, h, r=16, glow=(0.88, 0.12), glow_r=0.55):
+    """A rounded panel with a dot grid that fades out from one corner and a soft accent glow there."""
+    p = s.p
+    gx, gy = glow
+    s.extra.append(
+        '<pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse" x="%.1f" y="%.1f">'
+        '<circle cx="1.5" cy="1.5" r="1.1" fill="%s"/></pattern>'
+        '<radialGradient id="fade" cx="%.2f" cy="%.2f" r="%.2f">'
+        '<stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>'
+        '</radialGradient><mask id="fm"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="url(#fade)"/></mask>'
+        '<radialGradient id="glow" cx="%.2f" cy="%.2f" r="%.2f">'
+        '<stop offset="0" stop-color="%s" stop-opacity=".20"/><stop offset="1" stop-color="%s" stop-opacity="0"/>'
+        '</radialGradient><clipPath id="pc"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%d"/></clipPath>'
+        % (x + 6, y + 6, p["grid"], gx, gy, glow_r + 0.25, x, y, w, h, gx, gy, glow_r, p["acc"], p["acc"],
+           x, y, w, h, r))
+    s.raw('<rect class="panel" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%d"/>' % (x, y, w, h, r))
+    s.raw('<g clip-path="url(#pc)"><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="url(#dots)" mask="url(#fm)"/>'
+          '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="url(#glow)"/></g>' % (x, y, w, h, x, y, w, h))
+    s.raw('<rect class="edge" x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%d"/>' % (x, y, w, h, r))
+
+
+def header(s, f, x, y, w, left, right, size):
+    """Section label in the panel's top bar: an accent square, the name, and a command on the right."""
+    s.raw('<rect class="dot" x="%.1f" y="%.1f" width="7" height="7" rx="1"/>' % (x, y - size * 0.62))
+    s.text(f["monom"], left, x + 15, y, size, "ink", tracking=0.14)
+    if right:
+        s.text(f["mono"], right, x + w, y, size, "mute", anchor="end", tracking=0.02)
 
 
 def contrast(a, b):
@@ -172,5 +212,6 @@ def contrast(a, b):
 
 if __name__ == "__main__":
     for scheme, p in PALETTES.items():
-        for k in ("ink", "mute", "acc"):
-            print(scheme, k, p[k], "%.2f:1" % contrast(p[k], p["bg"]))
+        for bg in ("bg", "panel"):
+            for k in ("ink", "mute", "acc"):
+                print(scheme, bg, k, p[k], "%.2f:1" % contrast(p[k], p[bg]))
