@@ -25,7 +25,7 @@
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="assets/upstream-narrow-dark.svg">
   <source media="(prefers-color-scheme: dark)" srcset="assets/upstream-wide-dark.svg">
   <source media="(max-width: 600px)" srcset="assets/upstream-narrow-light.svg">
-  <img src="assets/upstream-wide-light.svg" width="100%" alt="Side quest, open source: my pull requests to public projects, how many are merged and where the rest are in review. Regenerated daily from the GitHub API.">
+  <img src="assets/upstream-wide-light.svg" width="100%" alt="Open source: my pull requests to public projects, how many are merged and where the rest are in review. Regenerated daily from the GitHub API.">
 </picture>
 
 [LinkedIn](https://www.linkedin.com/in/tejasmehra) · [X](https://x.com/t3jasm3hra) · [tejasmehra04@gmail.com](mailto:tejasmehra04@gmail.com)

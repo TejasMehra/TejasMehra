@@ -90,7 +90,7 @@ def ledger(rows, layout, scheme):
     merged = [r for r in rows if r["state"] == "MERGED"]
     pending = [r for r in rows if r["state"] == "OPEN"]
     orgs = sorted({r["repo"].split("/")[0] for r in pending}, key=str.lower)
-    label = ("Side quest, open source: %d pull requests to public projects, %d merged and %d in review. %s "
+    label = ("Open source: %d pull requests to public projects, %d merged and %d in review. %s "
              "In review at %s. Regenerated daily from the GitHub API." % (
                  len(rows), len(merged), len(pending),
                  " ".join("Merged: %s #%d, %s." % (r["repo"], r["number"], r["title"]) for r in merged),
@@ -98,7 +98,7 @@ def ledger(rows, layout, scheme):
 
     s = Svg(W, 10, scheme, label)
     right_w = W - 6
-    y = tab(s, f, 0, 0, "SIDE QUEST", 16, "OPEN SOURCE", right_w) + 22
+    y = tab(s, f, 0, 0, "OPEN SOURCE", 16, "PULL REQUESTS", right_w) + 22
     card_y = y
     s.body, body = [], s.body
     pad = 20 if wide else 16
