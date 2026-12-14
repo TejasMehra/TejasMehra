@@ -9,7 +9,7 @@
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="assets/work-narrow-dark.svg">
   <source media="(prefers-color-scheme: dark)" srcset="assets/work-wide-dark.svg">
   <source media="(max-width: 600px)" srcset="assets/work-narrow-light.svg">
-  <img src="assets/work-wide-light.svg" width="100%" alt="Work, drawn as three levels. Level 1: BillCut, AI and Backend Intern, Dec 2025 to Feb 2026, backend and LLM workflows for BillGPT with 10,000+ daily users. Level 2: Swipe (YC S21), SDE Intern, May to Jul 2026, a production MCP server exposing 25+ ERP tools to AI agents, and product search latency cut 95% to under 30 ms. Level 3, next: Amazon, SDE Intern, Jan 2027. Achievements: Lerno.ai, 1st of 5,000+ teams at Google CodeClash 2.0; WaveWatch, Smart India Hackathon winner; Prognos AI, patent granted.">
+  <img src="assets/work-wide-light.svg" width="100%" alt="Work, drawn as three levels. Level 1: BillCut, AI and Backend Intern, Dec 2025 to May 2026, backend and LLM workflows for BillGPT with 10,000+ daily users. Level 2: Swipe (YC S21), SDE Intern, May to Jul 2026, a production MCP server exposing 25+ ERP tools to AI agents, and product search latency cut 95% to under 30 ms. Level 3, next: Amazon, SDE Intern, Jan 2027. Achievements: Lerno.ai, 1st of 5,000+ teams at Google CodeClash 2.0; WaveWatch, Smart India Hackathon winner; Prognos AI, patent granted.">
 </picture>
 
 <picture>

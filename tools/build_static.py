@@ -64,7 +64,7 @@ def hero(layout, scheme):
     for i, l in enumerate(lines):
         g, _ = s.glyphs(f["block"], l, 1 + pad - size * 0.02, y + i * lead, size, tracking=0.01)
         marks.append(g)
-    s.extrude("name", "".join(marks), depth, front="ink", side="acc", fcls="pop")
+    s.extrude("name", "".join(marks), depth, front="ink", side="aleft", fcls="pop")
     y += (len(lines) - 1) * lead + depth
 
     bsize, blead = (18, 26) if wide else (16, 23)
@@ -93,7 +93,7 @@ def hero(layout, scheme):
         tx = 1 + pad + c * (tw + tgap)
         ty = ty0 + r * (th + tgap)
         nxt = num == "AMAZON"
-        block(s, tx, ty, tw, th, depth=4, shadow="acc" if nxt else "shade")
+        block(s, tx, ty, tw, th, depth=4, shadow="aleft" if nxt else "shade")
         s.text(f["head"], num, tx + 14, ty + 36, 22 if wide else 20, "acc" if nxt else "ink")
         s.text(f["mono"], lab, tx + 14, ty + th - 14, 10.5 if wide else 10, "mute", tracking=0.06)
         if nxt:
@@ -122,7 +122,7 @@ LEVELS = [
     dict(n=2, name="Swipe (YC S21)", role="SDE Intern", when="MAY – JUL 2026",
          meta=["Built a production MCP server exposing 25+ ERP tools to AI agents: OAuth2 PKCE, JSON-RPC, Redis.",
                "Cut product search latency 95%, to under 30 ms."]),
-    dict(n=1, name="BillCut", role="AI & Backend Intern", when="DEC 2025 – FEB 2026",
+    dict(n=1, name="BillCut", role="AI & Backend Intern", when="DEC 2025 – MAY 2026",
          meta=["Backend and LLM workflows for BillGPT, serving 10,000+ daily users."]),
 ]
 TROPHIES = [
@@ -132,29 +132,80 @@ TROPHIES = [
 ]
 
 
-def stairs(s, f, cx, ground, a, unit):
-    """Three isometric platforms rising to the right, one per level; the last one is next."""
-    step = a * 1.32
-    spots = [(cx - step, ground + step / 2, 1), (cx, ground, 2), (cx + step, ground - step / 2, 3)]
-    for bx, by, n in reversed(spots):
+def stairs(s, f, cx, cy, q, dz):
+    """Three isometric steps on a floor plate, one per level, rising to a flag on the next one.
+
+    cx, cy: centre of the drawing; q: screen pixels per unit along each ground axis; dz: rise per step.
+    """
+    L, W = 1.0, 1.5  # a step is W deep (u) and L long (v); steps run back along v, rising as they go
+    m, t = 0.5, 10  # floor plate margin around the steps, and its thickness
+    u0, u1, v0, v1 = -m, W + m, -m, 3 * L + m
+    # centre the whole drawing on (cx, cy): its extent is known from the corners and the flag
+    flag_h = 64
+    top = min((u0 + v0) * q / 2, (W / 2 + L / 2) * q / 2 - 3 * dz - flag_h, -3 * dz)
+    bottom = (u1 + v1) * q / 2 + t
+    ox = cx - (u0 - v1 + u1 - v0) * q / 2
+    oy = cy - (top + bottom) / 2
+
+    def P(u, v, z):
+        return (ox + (u - v) * q, oy + (u + v) * q / 2 - z)
+
+    def poly(cls, pts):
+        s.raw('<path class="%s" d="M%s z"/>' % (cls, "L".join("%.1f %.1f" % P(*p) for p in pts)))
+
+    def edge(pts):
+        s.raw('<path class="line" stroke-width="1.25" stroke-linejoin="round" d="M%s z"/>'
+              % "L".join("%.1f %.1f" % P(*p) for p in pts))
+
+    def box(ua, ub, va, vb, za, zb, cls):
+        t_, l_, r_ = cls
+        left = [(ua, vb, zb), (ub, vb, zb), (ub, vb, za), (ua, vb, za)]
+        right = [(ub, va, zb), (ub, vb, zb), (ub, vb, za), (ub, va, za)]
+        top_ = [(ua, va, zb), (ub, va, zb), (ub, vb, zb), (ua, vb, zb)]
+        for c, pts in ((l_, left), (r_, right), (t_, top_)):
+            poly(c, pts)
+        for pts in (left, right, top_):
+            edge(pts)
+
+    # the floor: a slab with a tile grid on it
+    box(u0, u1, v0, v1, -t / q * 2, 0, ("top", "left", "right"))
+    grid = []
+    for k in range(0, int(u1) + 1):
+        a, b = P(k, v0, 0), P(k, v1, 0)
+        grid.append("M%.1f %.1fL%.1f %.1f" % (a + b))
+    for k in range(0, int(v1) + 1):
+        a, b = P(u0, k, 0), P(u1, k, 0)
+        grid.append("M%.1f %.1fL%.1f %.1f" % (a + b))
+    s.raw('<path class="grid" stroke-width="1" d="%s"/>' % "".join(grid))
+
+    # the steps, farthest (highest) first; the last one is the level that is next
+    for n in (3, 2, 1):
         nxt = n == 3
-        h = unit * n
-        cuboid(s, bx, by, a, h, ("atop", "aleft", "aright") if nxt else ("top", "left", "right"))
-    # a marker over the next level
-    bx, by, n = spots[2]
-    cy = by - unit * n - a / 2 - 30
-    s.raw('<path class="atop" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % (bx, cy - 15, bx - 10, cy, bx, cy + 15, bx, cy - 15))
-    s.raw('<path class="aright" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % (bx, cy - 15, bx + 10, cy, bx, cy + 15))
-    s.raw('<path class="line" stroke-width="1.25" stroke-linejoin="round" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>'
-          % (bx, cy - 15, bx + 10, cy, bx, cy + 15, bx - 10, cy))
-    s.raw('<ellipse class="side" cx="%.1f" cy="%.1f" rx="10" ry="4" opacity=".18"/>' % (bx, cy + 26))
+        va = (3 - n) * L
+        box(0, W, va, va + L, 0, n * dz, ("atop", "aleft", "aright") if nxt else ("top", "left", "right"))
+        # the level number, painted on the riser that faces us
+        size = 18
+        g, _ = s.glyphs(f["pixel"], str(n), 0, 0, size, anchor="middle")
+        ex, ey = P(W / 2, va + L, (n - 1) * dz + dz / 2 - size * 0.7 / 2)
+        s.raw('<g class="%s" transform="matrix(1 .5 0 1 %.2f %.2f)">%s</g>' % ("bgf" if nxt else "ink", ex, ey, g))
+
+    # a flag on the next level
+    fx, fy = P(W / 2, L / 2, 3 * dz)
+    s.raw('<ellipse class="shade" cx="%.1f" cy="%.1f" rx="9" ry="4.5" opacity=".28"/>' % (fx, fy))
+    s.raw('<path class="line" stroke-width="2" stroke-linecap="round" d="M%.1f %.1fV%.1f"/>' % (fx, fy, fy - flag_h))
+    ty = fy - flag_h
+    s.raw('<path class="atop" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % (fx, ty, fx + 34, ty + 10, fx, ty + 20))
+    s.raw('<path class="aright" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % (fx, ty + 10, fx + 34, ty + 10, fx, ty + 20))
+    s.raw('<path class="line" stroke-width="1.25" stroke-linejoin="round" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>'
+          % (fx, ty, fx + 34, ty + 10, fx, ty + 20))
+    s.raw('<circle class="ink" cx="%.1f" cy="%.1f" r="2.6"/>' % (fx, ty - 1))
 
 
 def work(layout, scheme):
     f = faces()
     W = LAYOUTS[layout]
     wide = layout == "wide"
-    label = ("Work, drawn as three levels. Level 1: BillCut, AI and Backend Intern, Dec 2025 to Feb 2026: backend "
+    label = ("Work, drawn as three levels. Level 1: BillCut, AI and Backend Intern, Dec 2025 to May 2026: backend "
              "and LLM workflows for BillGPT, 10,000+ daily users. Level 2: Swipe (YC S21), SDE Intern, May to Jul "
              "2026: production MCP server exposing 25+ ERP tools to AI agents, product search latency cut 95% to "
              "under 30 ms. Level 3, next: Amazon, SDE Intern, Jan 2027. Achievements, 10+ hackathon wins: Lerno.ai, "
@@ -166,10 +217,10 @@ def work(layout, scheme):
 
     if wide:
         art_w = 300
-        stairs(s, f, art_w / 2 + 4, y + 250, 52, 34)
+        stairs(s, f, art_w / 2 + 4, y + 172, 42, 32)
         text_x = art_w + 40
     else:
-        stairs(s, f, W / 2, y + 222, 46, 30)
+        stairs(s, f, W / 2, y + 141, 40, 30)
         text_x = 0
         y += 282
     text_w = right_w - text_x

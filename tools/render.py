@@ -28,14 +28,14 @@ PALETTES = {
         "grid": "#d8dee4",
         "line": "#1f2328",  # frames and outlines
         "shade": "#1f2328",  # hard shadows
-        "acc": "#c2410c",
-        "accside": "#7c2d12",  # the dark side of accent solids
+        "acc": "#9d174d",
+        "accside": "#500724",  # the dark side of accent solids
         "top": "#ffffff",
         "left": "#e3e8ee",
         "right": "#c4ccd5",
-        "atop": "#f97316",
-        "aleft": "#c2410c",
-        "aright": "#7c2d12",
+        "atop": "#be185d",
+        "aleft": "#9d174d",
+        "aright": "#500724",
     },
     "dark": {
         "bg": "#0d1117",
@@ -45,14 +45,14 @@ PALETTES = {
         "grid": "#262d37",
         "line": "#9198a1",
         "shade": "#3d444d",
-        "acc": "#fb923c",
-        "accside": "#9a3412",
+        "acc": "#ec4899",
+        "accside": "#500724",
         "top": "#3d444d",
         "left": "#262c36",
         "right": "#181d25",
-        "atop": "#fb923c",
-        "aleft": "#c2410c",
-        "aright": "#7c2d12",
+        "atop": "#db2777",
+        "aleft": "#9d174d",
+        "aright": "#500724",
     },
 }
 
