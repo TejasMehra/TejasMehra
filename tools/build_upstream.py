@@ -66,7 +66,7 @@ def select(prs):
             continue
         if pr["state"] not in ("OPEN", "MERGED"):
             continue
-        rows.append(dict(repo=repo["nameWithOwner"], number=pr["number"], title=pr["title"].strip(),
+        rows.append(dict(repo=repo["nameWithOwner"], number=pr["number"], title=re.sub(r"\s*[\u2013\u2014]\s*", ", ", pr["title"].strip()),
                          state=pr["state"], when=pr["mergedAt"] or pr["createdAt"]))
     # merged first, newest first within each group
     merged = sorted([r for r in rows if r["state"] == "MERGED"], key=lambda r: r["when"], reverse=True)

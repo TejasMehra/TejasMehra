@@ -115,14 +115,14 @@ def hero(layout, scheme):
     return s.render()
 
 
-# ---------------------------------------------------------------- work: three levels and the trophies
+# ---------------------------------------------------------------- work: experience and achievements
 
-LEVELS = [
-    dict(n=3, name="Amazon", role="SDE Intern", when="JAN 2027", next=True, meta=[]),
-    dict(n=2, name="Swipe (YC S21)", role="SDE Intern", when="MAY – JUL 2026",
+ROLES = [
+    dict(name="Amazon", role="SDE Intern", when="Starts Jan 2027", tag="INCOMING", meta=[]),
+    dict(name="Swipe (YC S21)", role="SDE Intern", when="May to Jul 2026",
          meta=["Built a production MCP server exposing 25+ ERP tools to AI agents: OAuth2 PKCE, JSON-RPC, Redis.",
                "Cut product search latency 95%, to under 30 ms."]),
-    dict(n=1, name="BillCut", role="AI & Backend Intern", when="DEC 2025 – MAY 2026",
+    dict(name="BillCut", role="AI & Backend Intern", when="Dec 2025 to May 2026",
          meta=["Backend and LLM workflows for BillGPT, serving 10,000+ daily users."]),
 ]
 TROPHIES = [
@@ -132,114 +132,53 @@ TROPHIES = [
 ]
 
 
-def stairs(s, f, cx, cy, q, dz):
-    """Three isometric steps on a floor plate, one per level, rising to a flag on the next one.
-
-    cx, cy: centre of the drawing; q: screen pixels per unit along each ground axis; dz: rise per step.
-    """
-    L, W = 1.0, 1.5  # a step is W deep (u) and L long (v); steps run back along v, rising as they go
-    m, t = 0.5, 10  # floor plate margin around the steps, and its thickness
-    u0, u1, v0, v1 = -m, W + m, -m, 3 * L + m
-    # centre the whole drawing on (cx, cy): its extent is known from the corners and the flag
-    flag_h = 64
-    top = min((u0 + v0) * q / 2, (W / 2 + L / 2) * q / 2 - 3 * dz - flag_h, -3 * dz)
-    bottom = (u1 + v1) * q / 2 + t
-    ox = cx - (u0 - v1 + u1 - v0) * q / 2
-    oy = cy - (top + bottom) / 2
-
-    def P(u, v, z):
-        return (ox + (u - v) * q, oy + (u + v) * q / 2 - z)
-
-    def poly(cls, pts):
-        s.raw('<path class="%s" d="M%s z"/>' % (cls, "L".join("%.1f %.1f" % P(*p) for p in pts)))
-
-    def edge(pts):
-        s.raw('<path class="line" stroke-width="1.25" stroke-linejoin="round" d="M%s z"/>'
-              % "L".join("%.1f %.1f" % P(*p) for p in pts))
-
-    def box(ua, ub, va, vb, za, zb, cls):
-        t_, l_, r_ = cls
-        left = [(ua, vb, zb), (ub, vb, zb), (ub, vb, za), (ua, vb, za)]
-        right = [(ub, va, zb), (ub, vb, zb), (ub, vb, za), (ub, va, za)]
-        top_ = [(ua, va, zb), (ub, va, zb), (ub, vb, zb), (ua, vb, zb)]
-        for c, pts in ((l_, left), (r_, right), (t_, top_)):
-            poly(c, pts)
-        for pts in (left, right, top_):
-            edge(pts)
-
-    # the floor: a slab with a tile grid on it
-    box(u0, u1, v0, v1, -t / q * 2, 0, ("top", "left", "right"))
-    grid = []
-    for k in range(0, int(u1) + 1):
-        a, b = P(k, v0, 0), P(k, v1, 0)
-        grid.append("M%.1f %.1fL%.1f %.1f" % (a + b))
-    for k in range(0, int(v1) + 1):
-        a, b = P(u0, k, 0), P(u1, k, 0)
-        grid.append("M%.1f %.1fL%.1f %.1f" % (a + b))
-    s.raw('<path class="grid" stroke-width="1" d="%s"/>' % "".join(grid))
-
-    # the steps, farthest (highest) first; the last one is the level that is next
-    for n in (3, 2, 1):
-        nxt = n == 3
-        va = (3 - n) * L
-        box(0, W, va, va + L, 0, n * dz, ("atop", "aleft", "aright") if nxt else ("top", "left", "right"))
-        # the level number, painted on the riser that faces us
-        size = 18
-        g, _ = s.glyphs(f["pixel"], str(n), 0, 0, size, anchor="middle")
-        ex, ey = P(W / 2, va + L, (n - 1) * dz + dz / 2 - size * 0.7 / 2)
-        s.raw('<g class="%s" transform="matrix(1 .5 0 1 %.2f %.2f)">%s</g>' % ("bgf" if nxt else "ink", ex, ey, g))
-
-    # a flag on the next level
-    fx, fy = P(W / 2, L / 2, 3 * dz)
-    s.raw('<ellipse class="shade" cx="%.1f" cy="%.1f" rx="9" ry="4.5" opacity=".28"/>' % (fx, fy))
-    s.raw('<path class="line" stroke-width="2" stroke-linecap="round" d="M%.1f %.1fV%.1f"/>' % (fx, fy, fy - flag_h))
-    ty = fy - flag_h
-    s.raw('<path class="atop" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % (fx, ty, fx + 34, ty + 10, fx, ty + 20))
-    s.raw('<path class="aright" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>' % (fx, ty + 10, fx + 34, ty + 10, fx, ty + 20))
-    s.raw('<path class="line" stroke-width="1.25" stroke-linejoin="round" d="M%.1f %.1fL%.1f %.1fL%.1f %.1fz"/>'
-          % (fx, ty, fx + 34, ty + 10, fx, ty + 20))
-    s.raw('<circle class="ink" cx="%.1f" cy="%.1f" r="2.6"/>' % (fx, ty - 1))
-
-
 def work(layout, scheme):
     f = faces()
     W = LAYOUTS[layout]
     wide = layout == "wide"
-    label = ("Work, drawn as three levels. Level 1: BillCut, AI and Backend Intern, Dec 2025 to May 2026: backend "
-             "and LLM workflows for BillGPT, 10,000+ daily users. Level 2: Swipe (YC S21), SDE Intern, May to Jul "
-             "2026: production MCP server exposing 25+ ERP tools to AI agents, product search latency cut 95% to "
-             "under 30 ms. Level 3, next: Amazon, SDE Intern, Jan 2027. Achievements, 10+ hackathon wins: Lerno.ai, "
-             "1st of 5,000+ teams at Google CodeClash 2.0; WaveWatch, winner of Smart India Hackathon; Prognos AI, "
-             "patent granted.")
+    label = ("Experience. Amazon, SDE Intern, starts January 2027. Swipe (YC S21), SDE Intern, May to July 2026: "
+             "production MCP server exposing 25+ ERP tools to AI agents, product search latency cut 95% to under "
+             "30 ms. BillCut, AI and Backend Intern, December 2025 to May 2026: backend and LLM workflows for "
+             "BillGPT, 10,000+ daily users. Achievements, 10+ hackathon wins: Lerno.ai, 1st of 5,000+ teams at "
+             "Google CodeClash 2.0; WaveWatch, winner of Smart India Hackathon; Prognos AI, patent granted.")
     s = Svg(W, 10, scheme, label)
     right_w = W - 6
-    y = tab(s, f, 0, 0, "WORK", 16, "LEVEL SELECT", right_w)
+    y = tab(s, f, 0, 0, "EXPERIENCE", 16, "", right_w) + 22
 
-    if wide:
-        art_w = 300
-        stairs(s, f, art_w / 2 + 4, y + 172, 42, 32)
-        text_x = art_w + 40
-    else:
-        stairs(s, f, W / 2, y + 141, 40, 30)
-        text_x = 0
-        y += 282
-    text_w = right_w - text_x
+    pad = 24 if wide else 18
+    col = 176 if wide else 0  # the date column; narrow screens stack the date above the company
+    text_x = pad + col
+    text_w = right_w - text_x - pad
 
-    ly = y + 38
-    for lv in LEVELS:
-        nxt = lv.get("next")
-        s.text(f["monom"] if nxt else f["mono"], "LVL %d  ·  %s%s" % (lv["n"], lv["when"], "  ·  NEXT" if nxt else ""),
-               text_x, ly, 11.5, "acc" if nxt else "mute", tracking=0.08)
-        ly += 27
-        w = s.text(f["head"], lv["name"], text_x, ly, 21 if wide else 19, "ink")
-        s.text(f["sans"], lv["role"], text_x + w + 10, ly, 15, "mute")
+    # measure first, so the panel can be drawn behind the text
+    rows = []
+    for r in ROLES:
+        lines = [wrap(f["sans"], para, 14.5, text_w) for para in r["meta"]]
+        h = pad + 18 + (0 if wide else 22) + 22 + sum(len(l) * 21 + 4 for l in lines) + pad - 4
+        rows.append((r, lines, h))
+    total = sum(h for _, _, h in rows)
+    block(s, 0, y, right_w, total, depth=5)
+
+    top = y
+    for i, (r, paras, h) in enumerate(rows):
+        if i:
+            s.raw('<line class="rule" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"/>' % (pad, top, right_w - pad, top))
+        ly = top + pad + 14
+        s.text(f["mono"], r["when"], pad, ly if not wide else ly - 1, 12, "mute")
+        if r.get("tag"):
+            s.text(f["monom"], r["tag"], right_w - pad, ly - 1, 11, "acc", anchor="end", tracking=0.1)
+        if not wide:
+            ly += 26
+        w = s.text(f["head"], r["name"], text_x, ly, 20 if wide else 19, "ink")
+        s.text(f["sans"], r["role"], text_x + w + 10, ly, 15, "mute")
         ly += 8
-        for para in lv["meta"]:
-            for line in wrap(f["sans"], para, 14.5, text_w):
+        for lines in paras:
+            for line in lines:
                 ly += 21
                 s.text(f["sans"], line, text_x, ly, 14.5, "ink")
-        ly += 34
-    y = max(ly, y + 300 if wide else 0) - 6
+            ly += 4
+        top += h
+    y = top + 5 + 24
 
     y = tab(s, f, 0, y, "ACHIEVEMENTS", 16, "10+ HACKATHON WINS", right_w) + 22
     cols = 3 if wide else 1
